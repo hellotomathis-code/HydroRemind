@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>HydroRemind — Water Tracker & Reminder</title>
+  <style>
+    :root {
+      --bg: #f0f9ff;
+      --surface: #ffffff;
+      --surface-2: #e0f2fe;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0284c7;
+      --primary-light: #38bdf8;
+      --accent: #0ea5e9;
+      --danger: #ef4444;
+      --success: #10b981;
+      --border: #e2e8f0;
+      --nav-height: 68px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-light: #0284c7;
+      --accent: #0ea5e9;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px);
+      transition: background-color 0.25s, color 0.25s;
+    }
+
+    header {
+      background: var(--surface);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--primary);
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #install-banner {
+      display: none;
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #fff;
+      padding: 12px 16px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+
+    #install-banner button {
+      background: #fff;
+      color: #0284c7;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    main {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .tab-view { display: none; animation: fadeIn 0.2s ease; }
+    .tab-view.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.06);
+      margin-bottom: 16px;
+    }
+
+    /* Animated Water Bottle */
+    .bottle-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0 18px;
+    }
+
+    .bottle {
+      position: relative;
+      width: 150px;
+      height: 220px;
+      border: 5px solid var(--primary);
+      border-radius: 36px 36px 28px 28px;
+      overflow: hidden;
+      background: var(--surface-2);
+      box-shadow: inset 0 0 16px rgba(2, 132, 199, 0.15);
+    }
+
+    .water-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      transition: height 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wave {
+      position: absolute;
+      top: -12px;
+      left: -50%;
+      width: 200%;
+      height: 24px;
+      background: rgba(56, 189, 248, 0.85);
+      border-radius: 40%;
+      animation: wave 4s linear infinite;
+    }
+
+    @keyframes wave {
+      0% { transform: translateX(0) rotate(0deg); }
+      100% { transform: translateX(25%) rotate(360deg); }
+    }
+
+    .bottle-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      font-weight: 800;
+      text-shadow: 0 1px 6px rgba(255,255,255,0.65);
+      color: var(--text);
+    }
+
+    .bottle-label .pct { font-size: 2rem; }
+    .bottle-label .vol { font-size: 0.9rem; opacity: 0.9; }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      min-height: 48px;
+      border-radius: 14px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-soft { background: var(--surface-2); color: var(--text); }
+    .btn-danger { background: rgba(239,68,68,0.12); color: var(--danger); }
+
+    .row-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .row-actions .btn { flex: 1; }
+
+    /* Timer */
+    .timer-display {
+      font-size: 3.1rem;
+      font-weight: 800;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: var(--primary);
+      margin: 14px 0;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* History */
+    .history-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--bg);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .history-meta { font-size: 0.85rem; color: var(--text-muted); }
+
+    /* Settings */
+    .field {
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .switch-row:last-child { border-bottom: none; }
+
+    /* Bottom Navigation */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--nav-height) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 30;
+    }
+
+    .nav-btn {
+      flex: 1;
+      height: 100%;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn span.ico { font-size: 1.25rem; }
+
+    /* Modal / Toast */
+    #toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 50;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">💧 HydroRemind</div>
+    <div style="display:flex; gap:8px;">
+      <button class="icon-btn" id="theme-toggle" title="Toggle Dark Mode" aria-label="Toggle theme">🌙</button>
+    </div>
+  </header>
+
+  <div id="install-banner">
+    <span>Install HydroRemind on your home screen</span>
+    <button id="install-btn">Install</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <main>
+    <!-- HOME TAB -->
+    <section id="tab-home" class="tab-view active">
+      <div class="card">
+        <div class="bottle-wrap">
+          <div class="bottle">
+            <div class="water-fill" id="water-fill">
+              <div class="wave"></div>
+            </div>
+            <div class="bottle-label">
+              <div class="pct" id="pct-text">0%</div>
+              <div class="vol" id="vol-text">0 / 2500 ml</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-grid">
+          <button class="btn btn-primary" onclick="addWater(150)">+ 150 ml</button>
+          <button class="btn btn-primary" onclick="addWater(250)">+ 250 ml</button>
+          <button class="btn btn-primary" onclick="addWater(500)">+ 500 ml</button>
+          <button class="btn btn-soft" onclick="addCustomWater()">+ Custom</button>
+        </div>
+
+        <div class="row-actions">
+          <button class="btn btn-soft" onclick="undoLast()">↩ Undo Last</button>
+          <button class="btn btn-danger" onclick="resetToday()">Reset Day</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-size:0.82rem; color:var(--text-muted); font-weight:600;">NEXT REMINDER</div>
+          <div id="home-timer-preview" style="font-size:1.35rem; font-weight:800; color:var(--primary);">Paused</div>
+        </div>
+        <button class="btn btn-primary" style="padding:0 18px;" onclick="switchTab('timer')">Open Timer</button>
+      </div>
+    </section>
+
+    <!-- TIMER TAB -->
+    <section id="tab-timer" class="tab-view">
+      <div class="card">
+        <h2 style="font-size:1.1rem; margin-bottom:10px; text-align:center;">Smart Drink Reminder</h2>
+        <div class="pill-row" id="preset-pills">
+          <button class="pill" data-min="15" onclick="setIntervalMin(15)">15 min</button>
+          <button class="pill active" data-min="30" onclick="setIntervalMin(30)">30 min</button>
+          <button class="pill" data-min="45" onclick="setIntervalMin(45)">45 min</button>
+          <button class="pill" data-min="60" onclick="setIntervalMin(60)">60 min</button>
+          <button class="pill" onclick="setCustomInterval()">Custom</button>
+        </div>
+
+        <div class="timer-display" id="timer-display">30:00</div>
+
+        <div class="row-actions">
+          <button class="btn btn-primary" id="timer-toggle-btn" onclick="toggleTimer()">Start Timer</button>
+          <button class="btn btn-soft" onclick="resetTimer()">Reset</button>
+        </div>
+
+        <div style="margin-top:14px; text-align:center;">
+          <button class="btn btn-soft" style="width:100%;" onclick="triggerAlert(true)">🔔 Test Sound & Vibration</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORY TAB -->
+    <section id="tab-history" class="tab-view">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h2 style="font-size:1.1rem;">Today's Drink Log</h2>
+          <span id="history-count" style="font-size:0.85rem; color:var(--text-muted); font-weight:600;">0 drinks</span>
+        </div>
+        <ul class="history-list" id="history-list"></ul>
+      </div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="tab-view">
+      <div class="card">
+        <h2 style="font-size:1.1rem; margin-bottom:14px;">Preferences</h2>
+
+        <div class="field">
+          <label for="goal-input">Daily Goal (ml)</label>
+          <input type="number" id="goal-input" min="500" max="10000" step="100" value="2500">
+        </div>
+        <button class="btn btn-primary" style="width:100%; margin-bottom:18px;" onclick="saveGoal()">Save Daily Goal</button>
+
+        <div class="switch-row">
+          <div>
+            <div style="font-weight:600;">Sound Chime</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">Play soft audio alert on reminder</div>
+          </div>
+          <input type="checkbox" id="opt-sound" checked onchange="savePrefs()">
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div style="font-weight:600;">Android Vibration</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">Vibrate device when timer ends</div>
+          </div>
+          <input type="checkbox" id="opt-vibrate" checked onchange="savePrefs()">
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div style="font-weight:600;">Browser Notifications</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">Allow system popup alerts</div>
+          </div>
+          <button class="btn btn-soft" style="min-height:36px; padding:0 12px; font-size:0.82rem;" onclick="requestNotifications()">Enable</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:0.95rem; margin-bottom:6px;">Android Tip</h3>
+        <p style="font-size:0.85rem; color:var(--text-muted); line-height:1.45;">
+          For reliable background reminders, open Android <b>App info → Battery saver</b> and set HydroRemind to <b>No restrictions</b>.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')"><span class="ico">💧</span>Home</button>
+    <button class="nav-btn" data-tab="timer" onclick="switchTab('timer')"><span class="ico">⏱️</span>Timer</button>
+    <button class="nav-btn" data-tab="history" onclick="switchTab('history')"><span class="ico">📋</span>History</button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>Settings</button>
+  </nav>
+
+  <script>
+    // Dynamic Manifest for Android PWA Install
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0284c7"/><path d="M96 34C96 34 48 92 48 124c0 26.5 21.5 48 48 48s48-21.5 48-48C144 92 96 34 96 34z" fill="#ffffff"/></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
+      const manifest = {
+        name: "HydroRemind",
+        short_name: "HydroRemind",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#f0f9ff",
+        theme_color: "#0284c7",
+        icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml" }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+
+      if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+        const swCode = `self.addEventListener('install', e => self.skipWaiting()); self.addEventListener('fetch', e => {});`;
+        const swBlob = new Blob([swCode], { type: 'text/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    })();
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('install-banner').style.display = 'flex';
+    });
+
+    document.getElementById('install-btn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('install-banner').style.display = 'none';
+    });
+
+    // State Management
+    const TODAY = new Date().toISOString().slice(0, 10);
+    const STORAGE_KEY = 'hydroremind_state_v1';
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
+      date: TODAY,
+      goal: 2500,
+      logs: [],
+      intervalMin: 30,
+      sound: true,
+      vibrate: true,
+      theme: 'light'
+    };
+
+    if (state.date !== TODAY) {
+      state.date = TODAY;
+      state.logs = [];
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // Theme
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('theme-toggle').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+    }
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    });
+
+    // Navigation
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelector(`.nav-btn[data-tab="${tab}"]`).classList.add('active');
+    }
+
+    // Toast
+    let toastTimer;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // Water Logging
+    function totalWater() {
+      return state.logs.reduce((sum, item) => sum + item.amount, 0);
+    }
+
+    function addWater(amount) {
+      if (!amount || amount <= 0) return;
+      state.logs.unshift({
+        id: Date.now(),
+        amount,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState();
+      render();
+      showToast(`Added +${amount} ml`);
+    }
+
+    function addCustomWater() {
+      const val = parseInt(prompt('Enter amount in ml:', '300'), 10);
+      if (!isNaN(val) && val > 0 && val <= 3000) addWater(val);
+    }
+
+    function undoLast() {
+      if (state.logs.length === 0) return showToast('Nothing to undo');
+      const removed = state.logs.shift();
+      saveState();
+      render();
+      showToast(`Removed ${removed.amount} ml`);
+    }
+
+    function deleteLog(id) {
+      state.logs = state.logs.filter(item => item.id !== id);
+      saveState();
+      render();
+    }
+
+    function resetToday() {
+      if (!confirm('Reset all water logs for today?')) return;
+      state.logs = [];
+      saveState();
+      render();
+      showToast('Daily log reset');
+    }
+
+    function saveGoal() {
+      const g = parseInt(document.getElementById('goal-input').value, 10);
+      if (!isNaN(g) && g >= 500 && g <= 10000) {
+        state.goal = g;
+        saveState();
+        render();
+        showToast('Daily goal updated');
+      }
+    }
+
+    function savePrefs() {
+      state.sound = document.getElementById('opt-sound').checked;
+      state.vibrate = document.getElementById('opt-vibrate').checked;
+      saveState();
+    }
+
+    function requestNotifications() {
+      if (!('Notification' in window)) return showToast('Notifications not supported');
+      Notification.requestPermission().then(res => {
+        showToast(res === 'granted' ? 'Notifications enabled' : 'Permission denied');
+      });
+    }
+
+    // Audio Chime
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.6);
+      } catch (e) {}
+    }
+
+    function triggerAlert(isTest = false) {
+      if (state.sound) playChime();
+      if (state.vibrate && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      if (!isTest && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('HydroRemind', { body: 'Time to drink a glass of water!' });
+      }
+      showToast(isTest ? 'Test alert played' : 'Time to drink water!');
+    }
+
+    // Timer
+    let remainingSec = state.intervalMin * 60;
+    let timerId = null;
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timer-display').textContent = formatTime(remainingSec);
+      document.getElementById('home-timer-preview').textContent = timerId ? formatTime(remainingSec) : 'Paused';
+      document.getElementById('timer-toggle-btn').textContent = timerId ? 'Pause Timer' : 'Start Timer';
+    }
+
+    function setIntervalMin(min) {
+      state.intervalMin = min;
+      saveState();
+      document.querySelectorAll('#preset-pills .pill').forEach(p => {
+        p.classList.toggle('active', parseInt(p.dataset.min, 10) === min);
+      });
+      resetTimer();
+    }
+
+    function setCustomInterval() {
+      const val = parseInt(prompt('Reminder interval (minutes):', state.intervalMin), 10);
+      if (!isNaN(val) && val >= 1 && val <= 240) {
+        setIntervalMin(val);
+        showToast(`Interval set to ${val} min`);
+      }
+    }
+
+    function toggleTimer() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      } else {
+        timerId = setInterval(() => {
+          remainingSec--;
+          if (remainingSec <= 0) {
+            triggerAlert(false);
+            remainingSec = state.intervalMin * 60;
+          }
+          updateTimerUI();
+        }, 1000);
+      }
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      clearInterval(timerId);
+      timerId = null;
+      remainingSec = state.intervalMin * 60;
+      updateTimerUI();
+    }
+
+    // Render UI
+    function render() {
+      const total = totalWater();
+      const pct = Math.min(100, Math.round((total / state.goal) * 100));
+      document.getElementById('water-fill').style.height = pct + '%';
+      document.getElementById('pct-text').textContent = pct + '%';
+      document.getElementById('vol-text').textContent = `${total} / ${state.goal} ml`;
+
+      document.getElementById('goal-input').value = state.goal;
+      document.getElementById('opt-sound').checked = state.sound;
+      document.getElementById('opt-vibrate').checked = state.vibrate;
+
+      const list = document.getElementById('history-list');
+      document.getElementById('history-count').textContent = `${state.logs.length} drink${state.logs.length === 1 ? '' : 's'}`;
+
+      if (state.logs.length === 0) {
+        list.innerHTML = `<li style="text-align:center; color:var(--text-muted); padding:20px 0;">No water logged yet today.</li>`;
+      } else {
+        list.innerHTML = state.logs.map(item => `
+          <li class="history-item">
+            <div>
+              <div style="font-weight:700;">💧 ${item.amount} ml</div>
+              <div class="history-meta">${item.time}</div>
+            </div>
+            <button class="btn btn-danger" style="min-height:34px; padding:0 10px; font-size:0.8rem;" onclick="deleteLog(${item.id})">Delete</button>
+          </li>
+        `).join('');
+      }
+    }
+
+    applyTheme();
+    updateTimerUI();
+    render();
+  </script>
+</body>
+</html>
